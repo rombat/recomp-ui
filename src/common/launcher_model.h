@@ -71,7 +71,8 @@ typedef enum {
     LNG_ACTION_NONE = 0,   // still running
     LNG_ACTION_LAUNCH,     // boot the game with committed settings
     LNG_ACTION_QUIT,       // user quit
-    LNG_ACTION_RELAUNCH    // quit + host should exec rebuilt binary
+    LNG_ACTION_RELAUNCH,   // quit + host should exec rebuilt binary
+    LNG_ACTION_RESET_SETTINGS // close, drop the edits, host deletes its settings
 } LngAction;
 
 // What the launcher concluded about the picked cartridge ROM (verify.mode==0
@@ -770,6 +771,13 @@ typedef struct {
     RecompLauncherCSettings default_settings;
     bool      has_default_settings;
     bool      settings_saved_on_exit; // C entry point owns persistence for this profile
+
+    // ---- launch work and maintenance, host-owned ----
+    const RecompLauncherCModProvider* launch_provider; // NULL when mods are active
+    const char* logs_dir;
+    bool      can_reset_settings;
+    char      launch_error[1024];     // shown over Home until dismissed
+    bool      reset_modal_open;
 
     // ---- transient UI state ----
     LngView   view;

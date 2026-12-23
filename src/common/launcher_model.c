@@ -813,6 +813,9 @@ void launcher_model_init(LauncherModel* m,
          * a normal launcher build must not expose or mutate mods. */
         m->mods                 = NULL;
 #endif
+        m->launch_provider      = m->mods ? NULL : game->launch_provider;
+        m->logs_dir             = game->logs_dir;
+        m->can_reset_settings   = game->can_reset_settings != 0;
     } else {
         m->game_name    = "Unknown Game";
         m->region       = "";

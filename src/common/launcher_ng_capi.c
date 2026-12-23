@@ -266,6 +266,7 @@ static int run_launcher(SDL_Window* borrowed_window,
     /* A verified regional handoff must not persist the foreign disc or any
      * partially edited controls into the current region's settings. */
     if (model.profile_handoff) return RECOMP_LAUNCHER_RESULT_PROFILE;
+    if (act == LNG_ACTION_RESET_SETTINGS) return RECOMP_LAUNCHER_RESULT_RESET_SETTINGS;
 
     /* Edited settings go back to the caller on EVERY exit, quit included.
      *

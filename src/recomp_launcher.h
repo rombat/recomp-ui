@@ -3267,7 +3267,19 @@ typedef struct RecompLauncherCGameInfo {
      * integer pixel stops 1..8 instead of relative zoom. */
     const char* camera_zoom_feature;
     int camera_zoom_pixel_base;
+    /* Optional work between PLAY and the launch, for a host without mods, such
+     * as building the game from the player's ROM. Only prepare_with_progress,
+     * commit and last_error are used, with the threads and cancellation
+     * described there. A failure is shown over Home. Ignored when `mods` is active. */
+    const RecompLauncherCModProvider* launch_provider;
+    /* Optional folder. Adds "Open logs" to Home and to the launch failure. */
+    const char* logs_dir;
+    /* Adds "Reset settings" to Home. Once confirmed, run_window drops the
+     * edits and returns RECOMP_LAUNCHER_RESULT_RESET_SETTINGS: the host deletes
+     * its settings files, then can open the launcher again. */
+    int can_reset_settings;
 } RecompLauncherCGameInfo;
+#define RECOMP_LAUNCHER_HAS_LAUNCH_PROVIDER 1
 #define RECOMP_LAUNCHER_HAS_CAMERA_ZOOM 1
 #define RECOMP_LAUNCHER_HAS_BASE_ASPECT 1
 #define RECOMP_LAUNCHER_HAS_REPLAY_INPUT 1
@@ -3329,6 +3341,7 @@ void recomp_launcher_set_n64_pak_options(unsigned options, int* choices);
 #define RECOMP_LAUNCHER_RESULT_UNAVAILABLE  2
 #define RECOMP_LAUNCHER_RESULT_RELAUNCH     3
 #define RECOMP_LAUNCHER_RESULT_PROFILE      4
+#define RECOMP_LAUNCHER_RESULT_RESET_SETTINGS 5
 
 // *io always comes back carrying the player's edits, whichever way the
 // launcher closed -- a setting changed and then dismissed is still a setting
@@ -3354,7 +3367,8 @@ void recomp_launcher_set_n64_pak_options(unsigned options, int* choices);
 // Returns: 0 = LAUNCH (boot out_rom_path with the edited *io),
 //          1 = QUIT (caller should exit; *io still holds the edits),
 //          2 = UNAVAILABLE (assets/GL failed — caller boots as if skipped),
-//          3 = RELAUNCH (host should exec recomp_launcher_relaunch_exe()).
+//          3 = RELAUNCH (host should exec recomp_launcher_relaunch_exe()),
+//          5 = RESET_SETTINGS (only with can_reset_settings; *io is unchanged).
 int recomp_launcher_run_window(const char* window_title,
                              RecompLauncherCSettings* io,
                              const RecompLauncherCGameInfo* game,

@@ -14616,17 +14616,24 @@ static bool launch_commit_pending() {
     return s_launch_commit && s_launch_commit->job.pending();
 }
 
+static void show_launch_failure(LauncherModel* m, const char* error) {
+    if (m->launch_provider) {
+        std::snprintf(m->launch_error, sizeof m->launch_error, "%s", error);
+    } else {
+        std::snprintf(m->mod_status, sizeof m->mod_status, "%s", error);
+        launcher_model_set_view(m, LNG_VIEW_MODS);
+    }
+}
+
 static void request_mod_commit_launch(LauncherModel* m) {
     if (s_launch_commit) {
         const auto request = s_launch_commit->launch(
-            m->mods, m->in_session, launcher_model_effective_rom_path(m));
+            m->launch_provider ? m->launch_provider : m->mods, m->in_session, launcher_model_effective_rom_path(m));
         if (request == LauncherModPreparation::Request::Ready) {
             m->mod_status[0] = '\0';
             m->action = LNG_ACTION_LAUNCH;
         } else if (request == LauncherModPreparation::Request::Failed) {
-            std::snprintf(m->mod_status, sizeof m->mod_status, "%s",
-                          s_launch_commit->error());
-            launcher_model_set_view(m, LNG_VIEW_MODS);
+            show_launch_failure(m, s_launch_commit->error());
         }
     } else if (mod_commit_launch(m)) {
         m->action = LNG_ACTION_LAUNCH;
@@ -16702,6 +16709,21 @@ const LauncherPanel kPanelRegistry[] = {
     { nullptr,              LNG_VIEW_DASHBOARD,  0,             nullptr,      nullptr },   // sentinel
 };
 
+static void open_logs(LauncherModel* m) {
+    std::string url, error;
+    if (launcher_directory_url(m->logs_dir, url, error)) {
+#if defined(LNG_SDL3)
+        const bool opened = SDL_OpenURL(url.c_str());
+#else
+        const bool opened = SDL_OpenURL(url.c_str()) == 0;
+#endif
+        if (!opened) error = SDL_GetError();
+    }
+    if (!error.empty())
+        std::snprintf(m->launch_error, sizeof m->launch_error,
+                      "Could not open the logs folder: %s\n%s", error.c_str(), m->logs_dir);
+}
+
 // Footer: a fixed-height band with the neon divider pinned to its TOP and the
 // CTA vertically centred inside it. Laid out from an explicit origin (not the
 // running cursor) so it is pixel-identical on every view and the CTA's glow
@@ -16725,11 +16747,13 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
 
     const ImVec2 win = ImGui::GetWindowPos();
     if (m->view == LNG_VIEW_DASHBOARD && !is_ps2_host(m)) {
+        float side_x = origin.x;
         if (!s_host_controls || !s_host_controls->hide_skip_launcher) {
         bool skip = m->s.skip_launcher != 0;
         ImGui::SetCursorScreenPos(ImVec2(origin.x, cta_y + (play_h - ImGui::GetFrameHeight()) * 0.5f));
         if (ImGui::Checkbox(ui_text("Skip launcher on boot"), &skip))
             launcher_model_request_skip_toggle(m);
+        side_x = ImGui::GetItemRectMax().x + px(18.0f);
         }
         if (launcher_model_record_replay_available(m)) {
             ImGui::SameLine(0, px(18.0f));
@@ -16742,6 +16766,19 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
                 ImGui::SetTooltip("%s", host ? host
                                              : ui_text(LAUNCHER_RECORD_REPLAY_TOOLTIP_DEFAULT));
             }
+            side_x = ImGui::GetItemRectMax().x + px(18.0f);
+        }
+        const float side_y = cta_y + (play_h - px(34.0f)) * 0.5f;
+        if (m->logs_dir) {
+            ImGui::SetCursorScreenPos(ImVec2(side_x, side_y));
+            if (ImGui::Button(ui_text("Open logs"), ImVec2(px(120.0f), px(34.0f))))
+                open_logs(m);
+            side_x += px(132.0f);
+        }
+        if (m->can_reset_settings) {
+            ImGui::SetCursorScreenPos(ImVec2(side_x, side_y));
+            if (ImGui::Button(ui_text("Reset settings"), ImVec2(px(140.0f), px(34.0f))))
+                m->reset_modal_open = true;
         }
     } else if (m->view == LNG_VIEW_SETTINGS &&
                launcher_model_can_restore_defaults(m)) {
@@ -18164,6 +18201,53 @@ void draw_restore_defaults_modal(LauncherModel* m) {
     }
 }
 
+static void draw_launch_error_modal(LauncherModel* m, const LauncherTheme& th) {
+    if (!m->launch_error[0]) return;
+    ImGui::OpenPopup("Something went wrong");
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always,
+                            ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal("Something went wrong", nullptr,
+                                ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + px(560));
+    ImGui::PushStyleColor(ImGuiCol_Text, col(th.warn));
+    ImGui::TextUnformatted(m->launch_error);
+    ImGui::PopStyleColor();
+    ImGui::PopTextWrapPos();
+    ImGui::Dummy(ImVec2(0, px(12)));
+    if (m->logs_dir) {
+        if (ImGui::Button(ui_text("Open logs"), ImVec2(px(120), px(34)))) open_logs(m);
+        ImGui::SameLine();
+    }
+    if (ImGui::Button(ui_text("Close"), ImVec2(px(120), px(34)))) {
+        m->launch_error[0] = '\0';
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
+static void draw_reset_settings_modal(LauncherModel* m) {
+    if (m->reset_modal_open) ImGui::OpenPopup("Reset settings?");
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing,
+                            ImVec2(0.5f, 0.5f));
+    if (!ImGui::BeginPopupModal("Reset settings?", nullptr,
+                                ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ImGui::TextUnformatted(ui_text(
+        "Display, audio, key and controller settings go back to their defaults.\n"
+        "Your ROM and saves are not changed."));
+    ImGui::Dummy(ImVec2(0, px(12)));
+    if (ImGui::Button(ui_text("Cancel"), ImVec2(px(120), px(34)))) {
+        m->reset_modal_open = false;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(ui_text("Reset settings"), ImVec2(px(140), px(34)))) {
+        m->reset_modal_open = false;
+        m->action = LNG_ACTION_RESET_SETTINGS;
+        ImGui::CloseCurrentPopup();
+    }
+    ImGui::EndPopup();
+}
+
 static void draw_provider_job_progress(const LauncherTheme& th, const char* title,
                                       const char* message, LauncherModCommitJob& job,
                                       bool closing) {
@@ -18448,6 +18532,8 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
     draw_netplay_moderation_modal(m, th);
     draw_netplay_report_modal(m, th);
     draw_restore_defaults_modal(m);
+    draw_reset_settings_modal(m);
+    draw_launch_error_modal(m, th);
     draw_save_import_confirm(m);
     ImGui::End();
     (void)logical_h;
@@ -19181,10 +19267,9 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
                 m->mod_status[0] = '\0';
                 if (completion == LauncherModPreparation::Completion::Launch) m->action = LNG_ACTION_LAUNCH;
             } else {
-                std::snprintf(m->mod_status, sizeof m->mod_status, "%s",
-                              launch_commit.error());
                 launcher_model_launch_finish(m, false);
-                launcher_model_set_view(m, LNG_VIEW_MODS);
+                if (!m->launch_provider || !launch_commit.job.cancelled())
+                    show_launch_failure(m, launch_commit.error());
             }
             if (p->should_quit || m->action != LNG_ACTION_NONE) break;
         }
