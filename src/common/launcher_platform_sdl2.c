@@ -285,10 +285,10 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
         }
     }
     Uint32 window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
-                          SDL_WINDOW_ALLOW_HIGHDPI;
+                          SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN;
     /* Automated launcher checks must not steal the user's desktop/focus. */
     const bool test_hidden = getenv("LNG_SCRIPT") && getenv("LNG_TEST_HIDDEN");
-    if (s_hidden_window || test_hidden) window_flags |= SDL_WINDOW_HIDDEN;
+    p->show_on_present = !s_hidden_window && !test_hidden;
 #if defined(__ANDROID__)
     window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_BORDERLESS;
 #endif
@@ -313,9 +313,6 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
 
     SDL_GL_MakeCurrent(p->window, p->gl);
     SDL_GL_SetSwapInterval(1);
-
-    if (!test_hidden)
-        SDL_RaiseWindow(p->window);   // foreground + keyboard focus (gamepad/kbd nav)
 
     launcher_platform_refresh_metrics(p);
 
@@ -494,7 +491,13 @@ void launcher_platform_refresh_metrics(LauncherPlatform* p) {
 }
 
 void launcher_platform_present(LauncherPlatform* p) {
-    if (p && p->window) SDL_GL_SwapWindow(p->window);
+    if (!p || !p->window) return;
+    if (p->show_on_present) {
+        p->show_on_present = false;
+        SDL_ShowWindow(p->window);
+        SDL_RaiseWindow(p->window);   // foreground + keyboard focus (gamepad/kbd nav)
+    }
+    SDL_GL_SwapWindow(p->window);
 }
 
 void launcher_platform_close(LauncherPlatform* p) {

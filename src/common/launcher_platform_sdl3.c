@@ -220,10 +220,10 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
     // logical-size buffer the compositor blurs up. RESIZABLE lets us exercise
     // the live-resize requirement.
     SDL_WindowFlags flags =
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN;
     /* Automated launcher checks (LNG_SCRIPT + LNG_TEST_HIDDEN, as on SDL2)
      * must not steal the user's desktop/focus. */
-    if (s_hidden_window || (getenv("LNG_SCRIPT") && getenv("LNG_TEST_HIDDEN"))) flags |= SDL_WINDOW_HIDDEN;
+    p->show_on_present = !s_hidden_window && !(getenv("LNG_SCRIPT") && getenv("LNG_TEST_HIDDEN"));
 
     int win_w = logical_w;
     int win_h = logical_h;
@@ -257,7 +257,7 @@ bool launcher_platform_open(LauncherPlatform* p, const char* title,
     // narrow one-column breakpoint on a 150% desktop — so this asks for the
     // pixels the requested logical size really needs, and keeps the result
     // reachable on displays that cannot show them all.
-    if (!(flags & SDL_WINDOW_HIDDEN)) fit_window_to_display(p, logical_w, logical_h);
+    if (p->show_on_present) fit_window_to_display(p, logical_w, logical_h);
     launcher_boot_timing_mark("rui:platform_open:window+gl_ready");
     return true;
 }
@@ -322,7 +322,12 @@ void launcher_platform_refresh_metrics(LauncherPlatform* p) {
 }
 
 void launcher_platform_present(LauncherPlatform* p) {
-    if (p && p->window) SDL_GL_SwapWindow(p->window);
+    if (!p || !p->window) return;
+    if (p->show_on_present) {
+        p->show_on_present = false;
+        SDL_ShowWindow(p->window);
+    }
+    SDL_GL_SwapWindow(p->window);
 }
 
 void launcher_platform_close(LauncherPlatform* p) {

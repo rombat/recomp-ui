@@ -36,6 +36,8 @@ typedef struct LauncherPlatform {
     Uint32 borrowed_subsystems;
     SDL_Window* previous_gl_window;
     SDL_GLContext previous_gl;
+    // Our own window stays hidden until its first frame is ready.
+    bool show_on_present;
 
     // Logical (DPI-independent) UI size — what layout & hit-testing use.
     int   logical_w, logical_h;
