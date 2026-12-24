@@ -51,6 +51,18 @@ static void draw_home(LauncherModel* m, const LauncherTheme& th, const LauncherP
     }
 }
 
+// Lets the controller navigate, also while the launch work runs. A home screen moves with the
+// left stick too: it counts once seen at rest, which a stick wedged at its limit never is.
+static void home_arm_pad(const SDL_Event& ev) {
+    static bool rested = false;
+    if (!s_home) return;
+    if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) s_pad_nav_armed = true;
+    if (ev.type != SDL_EVENT_GAMEPAD_AXIS_MOTION || LNG_EVGAXIS(ev) > 1) return;
+    const int value = LNG_EVGAXISVAL(ev);
+    if (value > -8000 && value < 8000) rested = true;
+    else if (rested && (value < -16000 || value > 16000)) s_pad_nav_armed = true;
+}
+
 // A file dropped on the window: the game's ROM.
 static bool home_take_dropped_file(LauncherModel* m, const std::string& path) {
     if (!s_home || path.empty()) return false;
