@@ -19388,6 +19388,16 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
                  * unambiguous; an axis value is not. */
                 s_pad_nav_armed = true;
                 break;
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+                /* A home screen also moves with the left stick. It counts once seen
+                 * at rest, which a stick wedged at its limit never is. */
+                static bool rested = false;
+                const int value = LNG_EVGAXISVAL(ev);
+                if (!s_home || LNG_EVGAXIS(ev) > 1) break;
+                if (value > -8000 && value < 8000) rested = true;
+                else if (rested && (value < -16000 || value > 16000)) s_pad_nav_armed = true;
+                break;
+            }
             default:
                 break;
             }
@@ -19517,7 +19527,10 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
          * and Enter still work while listening. */
         {
             ImGuiIO& nav_io = ImGui::GetIO();
-            if ((provider_job_pending() && !s_home) || m->capturing || m->hk_capturing || m->camera_capturing ||
+            /* A folder or a file dialog takes the focus with the button still down, and
+             * ImGui, which forgets its keys then, would read it as a second press. */
+            const bool away = s_home && !(SDL_GetWindowFlags(p->window) & SDL_WINDOW_INPUT_FOCUS);
+            if (away || (provider_job_pending() && !s_home) || m->capturing || m->hk_capturing || m->camera_capturing ||
                 automap_in_progress() || !s_pad_nav_armed)
                 nav_io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
             else
