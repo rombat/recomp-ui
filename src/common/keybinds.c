@@ -297,6 +297,8 @@ static void load_ini(const char *path) {
 /* ── Public API ───────────────────────────────────────────────────────────── */
 
 static void load_current_ini(void) {
+    /* Not the keys of an earlier load: a host may have deleted the file to reset them. */
+    s_binds = s_default_binds;
     s_extra_named = 0;
     FILE *test = open_ini_file(s_ini_path, "r");
     if (test) {

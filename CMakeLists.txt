@@ -440,6 +440,13 @@ if(BUILD_TESTING)
         COMMAND $<TARGET_FILE:recomp-ui-psx-binds-test>
                 "${CMAKE_CURRENT_BINARY_DIR}/psx-binds-test.ini")
 
+    add_executable(recomp-ui-keybinds-reset-test tests/keybinds_reset_test.c src/common/keybinds.c)
+    target_include_directories(recomp-ui-keybinds-reset-test PRIVATE src src/common)
+    target_link_libraries(recomp-ui-keybinds-reset-test PRIVATE ${RUI_SDL_TARGET})
+    target_compile_definitions(recomp-ui-keybinds-reset-test PRIVATE ${RUI_SDL_DEFS})
+    add_test(NAME recomp-ui-keybinds-reset COMMAND recomp-ui-keybinds-reset-test
+        "${CMAKE_CURRENT_BINARY_DIR}/keybinds-reset-test.ini")
+
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
         add_executable(recomp-ui-hotkey-store-test tests/launcher_hotkey_store_test.c
             src/common/keybinds.c)

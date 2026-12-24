@@ -237,6 +237,29 @@ void nested_mouse_case() {
     recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0);
     assert(value == 0);  // Video's root item is usable without backing out
 
+    // The mouse now rests on Video. The controller and the keyboard still move.
+    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_BACK, 1, 0);
+    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_UP, 1, 0);
+    nested_frame(ui, true);
+    nested_frame(ui, true);
+    assert(ui->section_index == 0 && !ui->in_section);
+    io.AddMousePosEvent(video.x + 1, video.y);
+    nested_frame(ui, true);
+    assert(ui->section_index == 1);  // until the mouse moves again
+
+    // Same for a row: the mouse rests on it, Back leaves the page.
+    recomp_runtime_ui_enter_section(ui, 0);
+    io.AddMousePosEvent(folder.x, folder.y);
+    nested_frame(ui);
+    nested_frame(ui);
+    assert(ui->in_section && ui->row_index == 1);
+    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_UP, 1, 0);
+    nested_frame(ui);
+    assert(ui->row_index == 0);
+    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_BACK, 1, 0);
+    nested_frame(ui);
+    assert(!ui->in_section);
+
     ImGui::DestroyContext();
     recomp_runtime_ui_destroy(ui);
 }

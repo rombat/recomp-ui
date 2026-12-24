@@ -86,6 +86,13 @@ void value_text(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
     }
 }
 
+/* A mouse at rest over the menu must leave the selection to the controller and
+ * the keyboard, so hovering only counts while the mouse moves. */
+bool mouse_points_at_item() {
+    const ImVec2 moved = ImGui::GetIO().MouseDelta;
+    return (moved.x != 0.0f || moved.y != 0.0f) && ImGui::IsItemHovered();
+}
+
 void draw_sections(RecompRuntimeUi *ui, const LauncherTheme &theme,
                    bool enter_on_click) {
     for (size_t index = 0; index < ui->section_count; ++index) {
@@ -93,7 +100,7 @@ void draw_sections(RecompRuntimeUi *ui, const LauncherTheme &theme,
         const bool selected = index == ui->section_index;
         const bool clicked = ImGui::Selectable(tr(ui->sections[index]), selected, 0,
                                                ImVec2(0.0f, theme.row_height));
-        if ((clicked || ImGui::IsItemHovered()) &&
+        if ((clicked || mouse_points_at_item()) &&
             (index != ui->section_index || (clicked && enter_on_click))) {
             const int was_in_section = ui->in_section;
             recomp_runtime_ui_enter_section(ui, index);
@@ -155,7 +162,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                 }
             }
             reveal_changed_row(changed && static_cast<int>(index) == row);
-            if (ImGui::IsItemHovered()) {
+            if (mouse_points_at_item()) {
                 ui->row_index = index;
                 ui->in_section = 1;
             }
@@ -205,7 +212,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                 recomp_runtime_ui_adjust_current(ui, 1, 1, 0);
         }
         reveal_changed_row(changed && static_cast<int>(index) == row);
-        if (ImGui::IsItemHovered()) {
+        if (mouse_points_at_item()) {
             ui->row_index = index;
             ui->in_section = 1;
         }
