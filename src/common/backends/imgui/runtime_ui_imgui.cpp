@@ -88,7 +88,8 @@ void value_text(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
 
 /* A mouse at rest over the menu must leave the selection to the controller and
  * the keyboard, so hovering only counts while the mouse moves. */
-bool mouse_points_at_item() {
+bool mouse_points_at_item(const RecompRuntimeUi *ui) {
+    if (ui->hover_hold > 0.0f) return false;
     const ImVec2 moved = ImGui::GetIO().MouseDelta;
     return (moved.x != 0.0f || moved.y != 0.0f) && ImGui::IsItemHovered();
 }
@@ -100,7 +101,7 @@ void draw_sections(RecompRuntimeUi *ui, const LauncherTheme &theme,
         const bool selected = index == ui->section_index;
         const bool clicked = ImGui::Selectable(tr(ui->sections[index]), selected, 0,
                                                ImVec2(0.0f, theme.row_height));
-        if ((clicked || mouse_points_at_item()) &&
+        if ((clicked || mouse_points_at_item(ui)) &&
             (index != ui->section_index || (clicked && enter_on_click))) {
             const int was_in_section = ui->in_section;
             recomp_runtime_ui_enter_section(ui, index);
@@ -162,7 +163,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                 }
             }
             reveal_changed_row(changed && static_cast<int>(index) == row);
-            if (mouse_points_at_item()) {
+            if (mouse_points_at_item(ui)) {
                 ui->row_index = index;
                 ui->in_section = 1;
             }
@@ -212,7 +213,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                 recomp_runtime_ui_adjust_current(ui, 1, 1, 0);
         }
         reveal_changed_row(changed && static_cast<int>(index) == row);
-        if (mouse_points_at_item()) {
+        if (mouse_points_at_item(ui)) {
             ui->row_index = index;
             ui->in_section = 1;
         }
@@ -392,6 +393,11 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
     ImGuiIO &io = ImGui::GetIO();
     const ImVec2 display = io.DisplaySize;
     if (display.x <= 0.0f || display.y <= 0.0f) return;
+    ui->hover_hold = std::max(0.0f, ui->hover_hold - io.DeltaTime);
+    if (ui->drawn_width > 0.0f && (ui->drawn_width != display.x || ui->drawn_height != display.y))
+        ui->hover_hold = 0.3f;
+    ui->drawn_width = display.x;
+    ui->drawn_height = display.y;
     const bool touch_friendly =
         (ui->config.presentation_flags &
          RECOMP_RUNTIME_UI_PRESENTATION_TOUCH_FRIENDLY) != 0;

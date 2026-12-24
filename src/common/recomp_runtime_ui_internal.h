@@ -56,6 +56,10 @@ struct RecompRuntimeUi {
     /* recomp_runtime_ui_set_toast: shown while toast_title or toast_body is set. */
     char toast_title[96];
     char toast_body[320];
+    /* Resizing the window moves it under a mouse at rest: ImGui sees a movement,
+     * the player made none. Seconds left to ignore, and the size last drawn. */
+    float hover_hold;
+    float drawn_width, drawn_height;
 };
 
 /* Status lifetimes use nominal 60Hz frame units. ImGui redraws may be much

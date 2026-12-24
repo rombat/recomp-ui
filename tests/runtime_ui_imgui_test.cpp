@@ -264,6 +264,60 @@ void nested_mouse_case() {
     recomp_runtime_ui_destroy(ui);
 }
 
+// Changing the window size from the menu slides the window under a mouse at rest.
+void resize_case() {
+    static const RecompRuntimeUiItem items[] = {
+        { "one", "Display", "One", nullptr, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr },
+        { "two", "Display", "Two", nullptr, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr },
+        { "three", "Display", "Three", nullptr, RECOMP_RUNTIME_UI_BOOL, 0, 1, 1, nullptr, 0, nullptr },
+    };
+    int value = 0;
+    RecompRuntimeUiConfig config{};
+    config.items = items;
+    config.item_count = 3;
+    config.callbacks.context = &value;
+    config.callbacks.get_value = get_value;
+    RecompRuntimeUi *ui = recomp_runtime_ui_create(&config);
+    recomp_runtime_ui_open(ui);
+    recomp_runtime_ui_enter_section(ui, 0);
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(720, 480);
+    io.DeltaTime = 1.0f / 60.0f;
+    unsigned char *pixels; int width, height;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    const auto frames = [&](int count) {
+        while (count-- > 0) {
+            ImGui::NewFrame();
+            recomp_runtime_ui_render_imgui(ui);
+            ImGui::Render();
+        }
+    };
+    frames(3);
+    io.AddMousePosEvent(450, 200);
+    frames(1);
+    io.AddMousePosEvent(451, 200);
+    frames(1);
+    const size_t hovered = ui->row_index;
+    assert(hovered != 0);  // moving over a row selects it
+
+    ui->row_index = 0;
+    io.DisplaySize = ImVec2(960, 640);
+    frames(1);
+    for (int x = 500; x < 505; ++x) {
+        io.AddMousePosEvent(static_cast<float>(x), 230);
+        frames(1);
+        assert(ui->row_index == 0);
+    }
+    frames(30);
+    io.AddMousePosEvent(510, 230);
+    frames(1);
+    assert(ui->row_index != 0);  // the mouse works again right after
+    ImGui::DestroyContext();
+    recomp_runtime_ui_destroy(ui);
+}
+
 // A paused host can redraw much faster than the guest. Confirmation remains
 // usable after a human double-press delay, and still expires after three seconds.
 void confirmation_cadence_case() {
@@ -422,6 +476,7 @@ int main() {
     footer_case(ImVec2(1200, 900), RECOMP_RUNTIME_UI_PRESENTATION_TOUCH_FRIENDLY);
     confirmation_cadence_case();
     nested_mouse_case();
+    resize_case();
     toast_case();
     render_case(0, ImVec2(1280.0f, 720.0f), 779.0f, 671.0f, 781.0f);
     render_case(0, ImVec2(2880.0f, 1800.0f), 1949.0f, 1679.0f, 1951.0f);
