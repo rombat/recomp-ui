@@ -24,6 +24,7 @@ bool launcher_model_save_import_request_confirm(LauncherModel* m,int source) {
 bool launcher_model_save_import_confirm(LauncherModel* m,int source) {
     (void)m;(void)source;unexpected_provider();return false;
 }
+void launcher_model_set_rom(LauncherModel* m,const char* path) { (void)m;(void)path; }
 void launcher_model_save_import_cancel(LauncherModel* m) { (void)m;unexpected_provider(); }
 bool launcher_model_set_system_file(LauncherModel* m,const char* id,const char* path) {
     (void)m;(void)id;(void)path;unexpected_provider();return false;

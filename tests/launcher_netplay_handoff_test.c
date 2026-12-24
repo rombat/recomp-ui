@@ -24,6 +24,7 @@ static bool hidden_window;
 static const char* assets_directory;
 void launcher_platform_set_hidden_window(bool value) { hidden_window=value; }
 void launcher_backend_set_assets_directory(const char* directory) { assets_directory=directory; }
+void launcher_backend_home_size(int* width, int* height) { (void)width; (void)height; }
 bool launcher_platform_open_on_window(LauncherPlatform* p, SDL_Window* window) {
     (void)p;(void)window;abort();return false;
 }

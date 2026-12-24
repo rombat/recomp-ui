@@ -36,6 +36,7 @@
 //   netplay:leave                        leave through the normal room action
 //   dlc:PATH                             import a prefilled optional DLC pack
 //   size:WxH                             resize the window (tests live reflow)
+//   rom:PATH                              pick the game's ROM, no OS dialog
 //   click:X,Y[,BUTTON]                   synthetic SDL click (default left)
 //   key:escape                           synthetic key press
 //   capassist:ACTION,PAD                 capture named host shortcut (PAD=0/1)

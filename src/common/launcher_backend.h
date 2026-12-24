@@ -25,6 +25,8 @@ LngAction launcher_backend_run(LauncherPlatform* p,
 // Human name of the compiled-in backend, for window titles / logs.
 const char* launcher_backend_name(void);
 void launcher_backend_set_assets_directory(const char* directory);
+// Window size of a first start, left alone unless the game draws its own home screen.
+void launcher_backend_home_size(int* width, int* height);
 
 #ifdef __cplusplus
 }

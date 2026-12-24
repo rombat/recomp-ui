@@ -205,6 +205,7 @@ static int run_launcher(SDL_Window* borrowed_window,
 
     char window_size_path[1024] = {0};
     int window_width = 1100, window_height = 880;
+    launcher_backend_home_size(&window_width, &window_height);
     if (!borrowed_window && game && launcher_window_size_path(game->config_path, window_size_path,
                                           sizeof(window_size_path)))
         launcher_window_size_load(window_size_path, &window_width, &window_height);

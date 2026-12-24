@@ -234,7 +234,9 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
         return false;
     g_cmd_index++;
 
-    if(strncmp(c,"media-key:",10)==0) {
+    if (strncmp(c, "rom:", 4) == 0) {
+        launcher_model_set_rom(m, c + 4);
+    } else if(strncmp(c,"media-key:",10)==0) {
         launcher_model_set_system_media_key_path(m,c+10);
     } else if(strncmp(c,"media-options:",14)==0) {
         if(m->system_media_advanced_set)m->system_media_advanced_set(atoi(c+14)!=0);

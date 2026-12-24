@@ -25,6 +25,7 @@
 #include "launcher_input.h"
 #include "launcher_netplay_delay.h"
 #include "launcher_files.h"
+#include "recomp_launcher_home.h"
 #include "launcher_directory_url.h"
 #include "launcher_artwork.h"
 #include "launcher_audio_buffer.h"
@@ -74,7 +75,6 @@
 #endif
 
 static const RecompLauncherCHostControls* s_host_controls=nullptr;
-static bool host_hides_settings() { return s_host_controls && s_host_controls->hide_settings; }
 extern "C" void recomp_launcher_set_host_controls(const RecompLauncherCHostControls* controls) {
     s_host_controls=controls;
 }
@@ -82,6 +82,14 @@ static RecompLauncherCHostFrame s_host_frame=nullptr;
 static void* s_host_frame_context=nullptr;
 extern "C" void recomp_launcher_set_host_frame_hook(RecompLauncherCHostFrame hook,void* context) {
  s_host_frame=hook;s_host_frame_context=context;
+}
+
+static const RecompLauncherHome* s_home = nullptr;
+void recomp_launcher_set_home(const RecompLauncherHome* home) { s_home = home; }
+extern "C" void launcher_backend_home_size(int* width, int* height) {
+    if (!s_home) return;
+    *width = s_home->width;
+    *height = s_home->height;
 }
 
 // ---- Dear ImGui version compatibility ----------------------------------------
@@ -1703,6 +1711,7 @@ void apply_scale(const LauncherTheme& th, float scale, const char* font_path,
     merge_font_if_present(symbols_font_path, body, density, kSymbolRanges);
     (void)emoji_font_path;
 #endif
+    if (s_home) s_home->add_fonts(density);
     /* Color emoji sprites ride in the same atlas as custom glyphs. They stay
      * at LOGICAL resolution: a custom atlas rect draws at its texel size, so
      * rendering them denser would make them bigger, not sharper. Correct size,
@@ -5971,8 +5980,7 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
     g_game_visible_h = ImGui::GetWindowHeight();
     const SystemProfile* prof = (const SystemProfile*)m->profile;
     const LauncherPanel* game_p = find_composed(prof->panels_dashboard, "game", m);
-    const LauncherPanel* ctrl_p = host_hides_settings()
-        ? nullptr : find_composed(prof->panels_dashboard, "controller", m);
+    const LauncherPanel* ctrl_p = find_composed(prof->panels_dashboard, "controller", m);
     const LauncherPanel* save_p = find_composed(prof->panels_dashboard, "save", m);
     const LauncherPanel* tpak_p = find_composed(prof->panels_dashboard, "tpak", m);
     // Online identity: stacks directly under the controller card in the
@@ -18426,8 +18434,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
         const float right = ImGui::GetWindowContentRegionMax().x;
         const float y = hdr_top + px(6.0f);
         if (m->view == LNG_VIEW_DASHBOARD) {
-            const bool settings = !host_hides_settings();
-            const int count = (settings ? 1 : 0) + (m->mods ? 1 : 0) +
+            const int count = 1 + (m->mods ? 1 : 0) +
                               (launcher_model_custom_content_available(m) ? 1 : 0) +
                               (m->has_assist_tools ? 1 : 0) +
                               ((m->credits_text && m->credits_text[0]) ? 1 : 0);
@@ -18436,34 +18443,26 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
             const float total = w * count + gap * (count - 1) +
                 (launcher_model_custom_content_available(m) ? content_w - w : 0);
             ImGui::SetCursorPos(ImVec2(right - total, y));
-            bool first = true;
-            const auto next = [&] {
-                if (!first) ImGui::SameLine(0, gap);
-                first = false;
-            };
-            if (settings) {
-                next();
-                if (ImGui::Button(ui_text("Settings"), ImVec2(w, px(34))))
-                    launcher_model_set_view(m, LNG_VIEW_SETTINGS);
-            }
+            if (ImGui::Button(ui_text("Settings"), ImVec2(w, px(34))))
+                launcher_model_set_view(m, LNG_VIEW_SETTINGS);
             if (m->mods) {
-                next();
+                ImGui::SameLine(0, gap);
                 if (rui_mods_button(launcher_model_can_open_mods(m),
                                     ui_text("Mods"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_MODS);
             }
             if (launcher_model_custom_content_available(m)) {
-                next();
+                ImGui::SameLine(0, gap);
                 if (ImGui::Button(ui_text("Custom Content"), ImVec2(content_w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_CUSTOM_CONTENT);
             }
             if (m->has_assist_tools) {
-                next();
+                ImGui::SameLine(0, gap);
                 if (ImGui::Button(ui_text("Assist Tools"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_ASSIST_TOOLS);
             }
             if (m->credits_text && m->credits_text[0]) {
-                next();
+                ImGui::SameLine(0, gap);
                 if (ImGui::Button(ui_text("Credits"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_CREDITS);
             }
@@ -19089,6 +19088,8 @@ extern "C" int recomp_launcher_run_loading(const char* window_title,
     return result;
 }
 
+#include "launcher_home.inc"
+
 extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
                                           LauncherModel* m,
                                           const LauncherTheme* th) {
@@ -19248,6 +19249,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
     if (!recomp_emoji_flags_load(asset("assets/img/flags.png").c_str()))
         std::fprintf(stderr, "[rui] no flag sheet at assets/img/flags.png; "
                              "flags fall back to the emoji provider\n");
+    if (s_home) s_home->open();
     launcher_boot_timing_mark("rui:textures_loaded");
 
     std::string font_path = asset("assets/fonts/LatoLatin-Regular.ttf");
@@ -19345,6 +19347,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
                 LNG_ImplSDL_ProcessEvent(&ev);
                 continue;
             }
+            if (home_take_dropped_file(m, dropped_file)) continue;
             if (capture_mod_binding(ev)) continue;
             if (ev.type == SDL_EVENT_DROP_FILE && !dropped_file.empty() && m->view == LNG_VIEW_LOBBY && m->cartridge_library &&
                 !m->cartridge_library->import_note && m->netplay && m->netplay->in_lobby && m->netplay->in_lobby(m->netplay->ctx) &&
@@ -19514,7 +19517,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
          * and Enter still work while listening. */
         {
             ImGuiIO& nav_io = ImGui::GetIO();
-            if (provider_job_pending() || m->capturing || m->hk_capturing || m->camera_capturing ||
+            if ((provider_job_pending() && !s_home) || m->capturing || m->hk_capturing || m->camera_capturing ||
                 automap_in_progress() || !s_pad_nav_armed)
                 nav_io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
             else
@@ -19537,6 +19540,8 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
             draw_provider_job_progress(*th, "Native save##save_import",
                 save_import.importing ? "Importing your save..." : "Checking your save...",
                 save_import.job, save_import.close_requested || p->should_quit);
+        else if (s_home)
+            draw_home(m, *th, p, launch_commit.job, launch_commit.close_requested || p->should_quit);
         else if (launch_commit.job.pending())
             draw_provider_job_progress(*th, "Preparing game##launch_commit", "Preparing your game...",
                 launch_commit.job, launch_commit.close_requested || p->should_quit);
@@ -19609,6 +19614,7 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
     card_manager_ui::shutdown();
     launcher_input_shutdown();
     launcher_boot_timing_mark("rui:input_closed");
+    if (s_home) s_home->close();
     g_artwork.clear();
     launcher_texture_free(&g_boxart);
     launcher_texture_free(&g_source_boxart);

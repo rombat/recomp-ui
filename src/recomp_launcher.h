@@ -3477,8 +3477,6 @@ typedef struct RecompLauncherCHostControls {
     int legacy_xinput; /* Reserved for ABI compatibility; numbered slots are no longer offered. */
     int show_audio_enable;
     int hide_skip_launcher;
-    /* The game has its own settings menu: no Settings page, no controller card. */
-    int hide_settings;
 } RecompLauncherCHostControls;
 #define RECOMP_LAUNCHER_HAS_HOST_CONTROLS 1
 void recomp_launcher_set_host_controls(const RecompLauncherCHostControls *controls);

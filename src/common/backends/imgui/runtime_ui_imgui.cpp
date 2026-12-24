@@ -96,6 +96,7 @@ bool mouse_points_at_item(const RecompRuntimeUi *ui) {
 
 void draw_sections(RecompRuntimeUi *ui, const LauncherTheme &theme,
                    bool enter_on_click) {
+    ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.0f, 0.5f));
     for (size_t index = 0; index < ui->section_count; ++index) {
         ImGui::PushID(static_cast<int>(index));
         const bool selected = index == ui->section_index;
@@ -109,6 +110,7 @@ void draw_sections(RecompRuntimeUi *ui, const LauncherTheme &theme,
         }
         ImGui::PopID();
     }
+    ImGui::PopStyleVar();
 }
 
 /* Host navigation owns selection, so ImGui's keyboard focus cannot reveal it.
@@ -151,8 +153,10 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
             const bool selected = ui->in_section && index == ui->row_index;
             char label[112];
             std::snprintf(label, sizeof(label), "%s  >", tr(folder));
-            if (ImGui::Selectable(label, selected, 0,
-                                  ImVec2(0.0f, theme.row_height))) {
+            ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.0f, 0.5f));
+            const bool opened = ImGui::Selectable(label, selected, 0, ImVec2(0.0f, theme.row_height));
+            ImGui::PopStyleVar();
+            if (opened) {
                 ui->row_index = index;
                 ui->in_section = 1;
                 if (recomp_runtime_ui_enter_folder(ui, index)) {
@@ -191,6 +195,9 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                      : 0.0f;
         const float row_h = has_desc ? theme.row_height + theme.spacing_sm + desc_extra_h
                                      : theme.row_height;
+        /* Label, value and help are centered as one block. */
+        const float text_y = (row_h - ImGui::GetTextLineHeight() * (has_desc ? 2.0f : 1.0f) - desc_extra_h -
+                              (has_desc ? 2.0f * desktop_scale : 0.0f)) * 0.5f;
         const float step_button_w =
             touch_friendly ? std::max(76.0f, row_h * 0.90f) : 38.0f * desktop_scale;
         const float step_gap = touch_friendly ? 12.0f : 6.0f * desktop_scale;
@@ -224,7 +231,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
         const ImU32 label_color = u32(enabled ? theme.text : theme.text_muted,
                                       enabled ? 1.0f : 0.65f);
         draw->AddText(ImVec2(start.x + theme.spacing_md,
-                            start.y + theme.spacing_sm),
+                            start.y + text_y),
                       label_color, tr(item->label));
         const bool stepped_value = item->type == RECOMP_RUNTIME_UI_INT;
         const bool editing_this = item->type == RECOMP_RUNTIME_UI_TEXT &&
@@ -233,7 +240,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
             const ImVec2 value_size = ImGui::CalcTextSize(value);
             draw->AddText(ImVec2(end.x - theme.spacing_md - value_size.x -
                                     step_controls_w,
-                                start.y + theme.spacing_sm),
+                                start.y + text_y),
                           u32(selected && enabled ? theme.accent2
                                                   : theme.text_muted),
                           value);
@@ -241,7 +248,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
         if (has_desc) {
             draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
                           ImVec2(start.x + theme.spacing_md,
-                                 start.y + theme.spacing_sm +
+                                 start.y + text_y +
                                      ImGui::GetTextLineHeight() + 2.0f * desktop_scale),
                           u32(theme.text_muted), description, nullptr,
                           desc_wrap_w);
