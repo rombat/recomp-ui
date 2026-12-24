@@ -74,6 +74,7 @@
 #endif
 
 static const RecompLauncherCHostControls* s_host_controls=nullptr;
+static bool host_hides_settings() { return s_host_controls && s_host_controls->hide_settings; }
 extern "C" void recomp_launcher_set_host_controls(const RecompLauncherCHostControls* controls) {
     s_host_controls=controls;
 }
@@ -5970,7 +5971,8 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
     g_game_visible_h = ImGui::GetWindowHeight();
     const SystemProfile* prof = (const SystemProfile*)m->profile;
     const LauncherPanel* game_p = find_composed(prof->panels_dashboard, "game", m);
-    const LauncherPanel* ctrl_p = find_composed(prof->panels_dashboard, "controller", m);
+    const LauncherPanel* ctrl_p = host_hides_settings()
+        ? nullptr : find_composed(prof->panels_dashboard, "controller", m);
     const LauncherPanel* save_p = find_composed(prof->panels_dashboard, "save", m);
     const LauncherPanel* tpak_p = find_composed(prof->panels_dashboard, "tpak", m);
     // Online identity: stacks directly under the controller card in the
@@ -6065,7 +6067,7 @@ void draw_dashboard(LauncherModel* m, const LauncherTheme& th, int logical_w) {
             // save nor a pak panel.
             if (game_p) {
                 g_game_fill_h = true;
-                begin_container("dash_l", ImVec2(px(400), 0), ImGuiChildFlags_None);
+                begin_container("dash_l", ImVec2(ctrl_p ? px(400) : 0.0f, 0), ImGuiChildFlags_None);
                 game_p->draw(m, &th);
                 end_container();
             }
@@ -18424,7 +18426,8 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
         const float right = ImGui::GetWindowContentRegionMax().x;
         const float y = hdr_top + px(6.0f);
         if (m->view == LNG_VIEW_DASHBOARD) {
-            const int count = 1 + (m->mods ? 1 : 0) +
+            const bool settings = !host_hides_settings();
+            const int count = (settings ? 1 : 0) + (m->mods ? 1 : 0) +
                               (launcher_model_custom_content_available(m) ? 1 : 0) +
                               (m->has_assist_tools ? 1 : 0) +
                               ((m->credits_text && m->credits_text[0]) ? 1 : 0);
@@ -18433,26 +18436,34 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
             const float total = w * count + gap * (count - 1) +
                 (launcher_model_custom_content_available(m) ? content_w - w : 0);
             ImGui::SetCursorPos(ImVec2(right - total, y));
-            if (ImGui::Button(ui_text("Settings"), ImVec2(w, px(34))))
-                launcher_model_set_view(m, LNG_VIEW_SETTINGS);
+            bool first = true;
+            const auto next = [&] {
+                if (!first) ImGui::SameLine(0, gap);
+                first = false;
+            };
+            if (settings) {
+                next();
+                if (ImGui::Button(ui_text("Settings"), ImVec2(w, px(34))))
+                    launcher_model_set_view(m, LNG_VIEW_SETTINGS);
+            }
             if (m->mods) {
-                ImGui::SameLine(0, gap);
+                next();
                 if (rui_mods_button(launcher_model_can_open_mods(m),
                                     ui_text("Mods"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_MODS);
             }
             if (launcher_model_custom_content_available(m)) {
-                ImGui::SameLine(0, gap);
+                next();
                 if (ImGui::Button(ui_text("Custom Content"), ImVec2(content_w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_CUSTOM_CONTENT);
             }
             if (m->has_assist_tools) {
-                ImGui::SameLine(0, gap);
+                next();
                 if (ImGui::Button(ui_text("Assist Tools"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_ASSIST_TOOLS);
             }
             if (m->credits_text && m->credits_text[0]) {
-                ImGui::SameLine(0, gap);
+                next();
                 if (ImGui::Button(ui_text("Credits"), ImVec2(w, px(34))))
                     launcher_model_set_view(m, LNG_VIEW_CREDITS);
             }

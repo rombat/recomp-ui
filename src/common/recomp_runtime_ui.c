@@ -348,6 +348,11 @@ void recomp_runtime_ui_adjust_current(RecompRuntimeUi *ui, int direction,
             accepted_action(ui);
         return;
     }
+    if (item->type == RECOMP_RUNTIME_UI_BINDING) {
+        if (activate && !repeat && ui->config.callbacks.run_action)
+            ui->config.callbacks.run_action(ui->config.callbacks.context, item);
+        return;
+    }
     if (item->type == RECOMP_RUNTIME_UI_TEXT) {
         /* Activation opens the editor; the backend drives it from there. */
         if (!activate || repeat) return;
@@ -682,7 +687,7 @@ static void item_value(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
         snprintf(out, out_size, ">");
         return;
     }
-    if (item->type == RECOMP_RUNTIME_UI_TEXT) {
+    if (item->type == RECOMP_RUNTIME_UI_TEXT || item->type == RECOMP_RUNTIME_UI_BINDING) {
         recomp_runtime_ui_current_text(ui, item, out, out_size);
         return;
     }
@@ -844,7 +849,8 @@ int recomp_runtime_ui_handle_pointer(RecompRuntimeUi *ui,int width,int height,in
         if(!item)recomp_runtime_ui_enter_folder(ui,row);
         else if(target==POINTER_MINUS || target==POINTER_PLUS)
             recomp_runtime_ui_adjust_current(ui,target==POINTER_MINUS?-1:1,0,0);
-        else if(item->type==RECOMP_RUNTIME_UI_BOOL || item->type==RECOMP_RUNTIME_UI_ACTION)
+        else if(item->type==RECOMP_RUNTIME_UI_BOOL || item->type==RECOMP_RUNTIME_UI_ACTION ||
+                item->type==RECOMP_RUNTIME_UI_BINDING)
             recomp_runtime_ui_adjust_current(ui,1,1,0);
     }
     return 1;

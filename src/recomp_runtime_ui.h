@@ -25,6 +25,7 @@ extern "C" {
 #define RECOMP_RUNTIME_UI_HAS_CONFIRM 1
 #define RECOMP_RUNTIME_UI_HAS_VIEW 1
 #define RECOMP_RUNTIME_UI_HAS_POINTER 1
+#define RECOMP_RUNTIME_UI_HAS_BINDING 1
 
 typedef struct RecompRuntimeUi RecompRuntimeUi;
 
@@ -44,6 +45,12 @@ typedef enum RecompRuntimeUiItemType {
      * recomp_runtime_ui_wants_text_input().
      */
     RECOMP_RUNTIME_UI_TEXT,
+    /*
+     * A key or button to remap. get_text gives what is bound, or a prompt while
+     * the host waits for a press. Accept calls run_action: the host captures the
+     * next press itself, and reports with recomp_runtime_ui_set_status().
+     */
+    RECOMP_RUNTIME_UI_BINDING,
 } RecompRuntimeUiItemType;
 
 typedef enum RecompRuntimeUiInput {

@@ -151,6 +151,12 @@ static int readonly_display_text(void *context, const RecompRuntimeUiItem *item)
     (void)context; (void)item; return 0;
 }
 
+static int count_action(void *context, const RecompRuntimeUiItem *item) {
+    (void)item;
+    ++((TestState *)context)->action_count;
+    return 1;
+}
+
 int main(void) {
     test_software_pointer(320,224);test_software_pointer(640,448);test_software_pointer(720,224);
     static const RecompRuntimeUiItem items[] = {
@@ -518,6 +524,32 @@ int main(void) {
         press(t, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         assert(!recomp_runtime_ui_wants_text_input(t));
         recomp_runtime_ui_destroy(t);
+    }
+
+    {
+        /* A binding row shows its text and hands the press to the host. */
+        static const RecompRuntimeUiItem bind_row = {
+            "input.keyboard.a", "Controls", "A", NULL,
+            RECOMP_RUNTIME_UI_BINDING, 0, 0, 0, NULL, 0, NULL };
+        TestState state = {0};
+        RecompRuntimeUiConfig binds = {0};
+        binds.items = &bind_row; binds.item_count = 1;
+        binds.callbacks.context = &state;
+        binds.callbacks.get_text = read_display_text;
+        binds.callbacks.run_action = count_action;
+        RecompRuntimeUi *b = recomp_runtime_ui_create(&binds);
+        assert(b != NULL);
+        recomp_runtime_ui_open(b);
+        press(b, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
+        display_text = "X";
+        RecompRuntimeUiRowView row;
+        assert(recomp_runtime_ui_view_row(b, 0, &row) && !strcmp(row.value, "X"));
+        press(b, RECOMP_RUNTIME_UI_INPUT_LEFT);
+        assert(state.action_count == 0);
+        press(b, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
+        assert(state.action_count == 1);
+        assert(!recomp_runtime_ui_wants_text_input(b));
+        recomp_runtime_ui_destroy(b);
     }
 
     puts("runtime UI tests passed");

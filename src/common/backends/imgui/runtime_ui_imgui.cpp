@@ -4,6 +4,7 @@
 #include "recomp_runtime_ui_internal.h"
 #include "launcher_theme.h"
 #include "launcher_theme_overrides.h"
+#include "launcher_i18n.h"
 
 #include "imgui.h"
 
@@ -21,23 +22,47 @@ ImU32 u32(const LngColor &c, float alpha = 1.0f) {
     return ImGui::ColorConvertFloat4ToU32(col(c, alpha));
 }
 
+const char *tr(const char *english) {
+    return launcher_i18n_text(english);
+}
+
+/* recomp_runtime_ui_page_title, with each part of the path translated. */
+void page_title_text(const RecompRuntimeUi *ui, char *out, size_t out_size) {
+    std::snprintf(out, out_size, "%s", tr(ui->sections[ui->section_index]));
+    char page[sizeof(ui->page)];
+    std::snprintf(page, sizeof(page), "%s", ui->page);
+    for (char *part = page; part && *part;) {
+        char *slash = std::strchr(part, '/');
+        if (slash) *slash = '\0';
+        const size_t used = std::strlen(out);
+        std::snprintf(out + used, out_size - used, " > %s", tr(part));
+        part = slash ? slash + 1 : nullptr;
+    }
+}
+
 void value_text(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
                 char *out, size_t out_size) {
     if (item->type == RECOMP_RUNTIME_UI_ACTION) {
-        std::snprintf(out, out_size, "OPEN");
+        std::snprintf(out, out_size, ">");
         return;
     }
     if (item->type == RECOMP_RUNTIME_UI_TEXT) {
         char buf[128];
         recomp_runtime_ui_current_text(ui, item, buf, sizeof(buf));
-        std::snprintf(out, out_size, "%s", buf[0] ? buf : "(not set)");
+        std::snprintf(out, out_size, "%s", buf[0] ? buf : tr("(not set)"));
+        return;
+    }
+    if (item->type == RECOMP_RUNTIME_UI_BINDING) {
+        char buf[128];
+        recomp_runtime_ui_current_text(ui, item, buf, sizeof(buf));
+        std::snprintf(out, out_size, "%s", tr(buf[0] ? buf : "None"));
         return;
     }
     int value = 0;
     if (!recomp_runtime_ui_current_value(ui, item, &value)) {
-        std::snprintf(out, out_size, "Unavailable");
+        std::snprintf(out, out_size, "%s", tr("Unavailable"));
     } else if (item->type == RECOMP_RUNTIME_UI_BOOL) {
-        std::snprintf(out, out_size, "%s", value ? "On" : "Off");
+        std::snprintf(out, out_size, "%s", tr(value ? "On" : "Off"));
     } else if (item->type == RECOMP_RUNTIME_UI_CHOICE && item->choices) {
         size_t index = item->choice_count;
         if (item->choice_values) {
@@ -48,9 +73,9 @@ void value_text(RecompRuntimeUi *ui, const RecompRuntimeUiItem *item,
             index = static_cast<size_t>(value - item->minimum);
         }
         if (index < item->choice_count)
-            std::snprintf(out, out_size, "%s", item->choices[index]);
+            std::snprintf(out, out_size, "%s", tr(item->choices[index]));
         else
-            std::snprintf(out, out_size, "Unavailable");
+            std::snprintf(out, out_size, "%s", tr("Unavailable"));
     } else if (item->key &&
                std::strcmp(item->key,
                            RECOMP_RUNTIME_UI_KEY_GYRO_SENSITIVITY) == 0) {
@@ -66,7 +91,7 @@ void draw_sections(RecompRuntimeUi *ui, const LauncherTheme &theme,
     for (size_t index = 0; index < ui->section_count; ++index) {
         ImGui::PushID(static_cast<int>(index));
         const bool selected = index == ui->section_index;
-        const bool clicked = ImGui::Selectable(ui->sections[index], selected, 0,
+        const bool clicked = ImGui::Selectable(tr(ui->sections[index]), selected, 0,
                                                ImVec2(0.0f, theme.row_height));
         if ((clicked || ImGui::IsItemHovered()) &&
             (index != ui->section_index || (clicked && enter_on_click))) {
@@ -117,7 +142,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
             ImGui::PushID(static_cast<int>(index));
             const bool selected = ui->in_section && index == ui->row_index;
             char label[112];
-            std::snprintf(label, sizeof(label), "%s  >", folder);
+            std::snprintf(label, sizeof(label), "%s  >", tr(folder));
             if (ImGui::Selectable(label, selected, 0,
                                   ImVec2(0.0f, theme.row_height))) {
                 ui->row_index = index;
@@ -148,10 +173,11 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
         const ImVec2 start = ImGui::GetCursorScreenPos();
         /* A description wraps inside the row; the row grows by its extra lines. */
         const bool has_desc = item->description && item->description[0];
+        const char *description = has_desc ? tr(item->description) : "";
         const float desc_wrap_w =
             std::max(1.0f, ImGui::GetContentRegionAvail().x - theme.spacing_md * 2.0f);
         const float desc_extra_h =
-            has_desc ? std::max(0.0f, ImGui::CalcTextSize(item->description, nullptr, false,
+            has_desc ? std::max(0.0f, ImGui::CalcTextSize(description, nullptr, false,
                                                           desc_wrap_w).y -
                                           ImGui::GetTextLineHeight())
                      : 0.0f;
@@ -191,7 +217,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                                       enabled ? 1.0f : 0.65f);
         draw->AddText(ImVec2(start.x + theme.spacing_md,
                             start.y + theme.spacing_sm),
-                      label_color, item->label ? item->label : "");
+                      label_color, tr(item->label));
         const bool stepped_value = item->type == RECOMP_RUNTIME_UI_INT;
         const bool editing_this = item->type == RECOMP_RUNTIME_UI_TEXT &&
                                   ui->editing_text && selected;
@@ -209,7 +235,7 @@ void draw_items(RecompRuntimeUi *ui, const LauncherTheme &theme,
                           ImVec2(start.x + theme.spacing_md,
                                  start.y + theme.spacing_sm +
                                      ImGui::GetTextLineHeight() + 2.0f * desktop_scale),
-                          u32(theme.text_muted), item->description, nullptr,
+                          u32(theme.text_muted), description, nullptr,
                           desc_wrap_w);
         }
         if (editing_this && enabled) {
@@ -430,21 +456,22 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
             ImGui::SetWindowFontScale(std::max(1.0f, desktop_scale / host_scale));
         }
         ImGui::PushStyleColor(ImGuiCol_Text, col(theme.accent2));
-        ImGui::TextUnformatted(ui->config.title ? ui->config.title : "Settings");
+        ImGui::TextUnformatted(tr(ui->config.title ? ui->config.title : "Settings"));
         ImGui::PopStyleColor();
         if (ui->config.subtitle && ui->config.subtitle[0]) {
             ImGui::SameLine();
-            const float subtitle_w = ImGui::CalcTextSize(ui->config.subtitle).x;
+            const char *subtitle = tr(ui->config.subtitle);
+            const float subtitle_w = ImGui::CalcTextSize(subtitle).x;
             ImGui::SetCursorPosX(ImGui::GetWindowWidth() -
                                  ImGui::GetStyle().WindowPadding.x - subtitle_w);
-            ImGui::TextDisabled("%s", ui->config.subtitle);
+            ImGui::TextDisabled("%s", subtitle);
         }
         ImGui::Separator();
 
         const float close_h = touch_friendly
             ? std::max(ImGui::GetFrameHeight(), theme.row_height * 0.82f)
             : 0.0f;
-        const char *close_label = "Resume";
+        const char *close_label = tr("Resume");
         const float available_w = ImGui::GetContentRegionAvail().x;
         const float wanted_close_w = touch_friendly
             ? std::max(320.0f, ImGui::CalcTextSize(close_label).x + theme.spacing_lg * 2.0f)
@@ -453,16 +480,17 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
         const float text_w = std::max(1.0f, available_w - close_w - ImGui::GetStyle().ItemSpacing.x);
         char hint[384];
         if (touch_friendly) {
-            std::snprintf(hint, sizeof hint, "Tap a section or setting");
+            std::snprintf(hint, sizeof hint, "%s", tr("Tap a section or setting"));
         } else {
-            std::snprintf(hint, sizeof hint, "%s  Select    %s  Back    D-pad / Arrows  Navigate",
-                ui->config.accept_label ? ui->config.accept_label : "Select",
-                ui->config.back_label ? ui->config.back_label : "Back");
+            std::snprintf(hint, sizeof hint, "%s  %s    %s  %s    %s  %s",
+                ui->config.accept_label ? ui->config.accept_label : tr("Select"), tr("Select"),
+                ui->config.back_label ? ui->config.back_label : tr("Back"), tr("Back"),
+                tr("D-pad / Arrows"), tr("Navigate"));
         }
         float text_h = ImGui::CalcTextSize(hint, nullptr, false, text_w).y;
         if (ui->status_frames)
             text_h += ImGui::GetStyle().ItemSpacing.y +
-                      ImGui::CalcTextSize(ui->status, nullptr, false, text_w).y;
+                      ImGui::CalcTextSize(tr(ui->status), nullptr, false, text_w).y;
         const float footer_content_h = std::max(text_h,
             touch_friendly ? close_h : ImGui::GetFrameHeight());
         const float footer_h = footer_content_h + theme.spacing_lg + 2.0f;
@@ -477,9 +505,9 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
             ImGui::SameLine();
             ImGui::BeginChild("##items", ImVec2(0.0f, content_h), true);
             char page_title[256];
-            recomp_runtime_ui_page_title(ui, page_title, sizeof(page_title));
+            page_title_text(ui, page_title, sizeof(page_title));
             if (ui->page[0]) {
-                if (ImGui::SmallButton("< Back")) recomp_runtime_ui_leave_folder(ui);
+                if (ImGui::SmallButton(tr("< Back"))) recomp_runtime_ui_leave_folder(ui);
                 ImGui::SameLine();
             }
             ImGui::PushStyleColor(ImGuiCol_Text, col(theme.accent2));
@@ -491,12 +519,12 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
         } else {
             ImGui::BeginChild("##content", ImVec2(0.0f, content_h), true);
             if (ui->in_section) {
-                if (ImGui::SmallButton("< Back") &&
+                if (ImGui::SmallButton(tr("< Back")) &&
                     !recomp_runtime_ui_leave_folder(ui))
                     recomp_runtime_ui_leave_section(ui);
                 ImGui::SameLine();
                 char page_title[256];
-                recomp_runtime_ui_page_title(ui, page_title, sizeof(page_title));
+                page_title_text(ui, page_title, sizeof(page_title));
                 ImGui::TextUnformatted(page_title);
                 ImGui::Separator();
                 draw_items(ui, theme, touch_friendly, desktop_scale);
@@ -514,7 +542,7 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
         ImGui::TextDisabled("%s", hint);
         if (ui->status_frames) {
             ImGui::PushStyleColor(ImGuiCol_Text, col(theme.accent2));
-            ImGui::TextUnformatted(ui->status);
+            ImGui::TextUnformatted(tr(ui->status));
             ImGui::PopStyleColor();
             recomp_runtime_ui_advance_status(ui, ImGui::GetIO().DeltaTime * 60.0f);
         }

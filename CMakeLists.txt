@@ -1446,6 +1446,7 @@ if(BUILD_TESTING)
     add_executable(recomp-runtime-ui-imgui-test
         tests/runtime_ui_imgui_test.cpp
         src/common/recomp_runtime_ui.c
+        src/common/launcher_i18n.cpp
         src/common/launcher_theme_overrides.c
         src/common/recomp_runtime_settings.c
         src/third_party/imgui/imgui.cpp
