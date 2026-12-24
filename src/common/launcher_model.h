@@ -501,6 +501,8 @@ typedef struct {
     // the mouse surface composes and behavior is unchanged for every game.
     bool has_mouse_controls;
     bool has_native_mouse;
+    bool combined_input_supported;
+    int volume_max_percent;
     bool has_native_guncon;
     bool has_native_negcon;
     bool has_analog_hold_mode;
@@ -1010,6 +1012,10 @@ void launcher_model_import_dlc(LauncherModel* m, const char* path);
 void launcher_model_import_dlcs(LauncherModel* m,const char* const* paths,size_t count);
 bool launcher_model_set_system_media_key_path(LauncherModel* m,const char* path);
 
+/* Online play needs an account, but a player already in a room is never moved
+ * out of it to sign in. */
+bool launcher_model_netplay_needs_signin(const LauncherModel* m);
+
 // ---- multi-image disc roster (GameInfo.discs) ----------------------------
 // Number of discs this build was made from. 0 or 1 => single-image title:
 // the Disc Selection dropdown does not compose and the browse button carries
@@ -1235,7 +1241,7 @@ bool launcher_model_aspect_offered(const LauncherModel* m, int index);  // 0=4:3
 
 // ---- audio settings ----
 void launcher_model_cycle_freq(LauncherModel* m);    // 32000/44100/48000
-void launcher_model_volume_delta(LauncherModel* m, int delta);  // clamp 0..100
+void launcher_model_volume_delta(LauncherModel* m, int delta);  // clamp to host maximum
 
 // ---- deeper PSX-style settings (capability-gated; no-op / harmless when the
 // corresponding has_* flag is false — callers should still gate the UI on the
@@ -1459,6 +1465,7 @@ void launcher_model_set_player_tab(LauncherModel* m, int player);
  * the memory cards are tabs. It holds for a one-player title too, which has
  * no player strip (launcher_model_player_tabs is 0) and one card. */
 int  launcher_model_dashboard_tabbed(const LauncherModel* m);
+int  launcher_model_dashboard_deadzone(const LauncherModel* m, int player);
 /* Memory-card tabs of the tabbed dashboard: one per card slot of the
  * console's profile (SaveSpec.slots), 0 when the cards are not tabs. */
 int  launcher_model_card_tabs(const LauncherModel* m);

@@ -31,6 +31,7 @@
 #include "launcher_quick_mods.h"
 #include "launcher_debug.h"
 #include "launcher_binds.h"
+#include "pad_binds.h"
 #include "mouse_bindings.h"
 #include "launcher_udp_port.h"
 #include "launcher_panels.h"
@@ -4846,6 +4847,17 @@ static const char* player_source_label(LauncherModel* m, int p) {
     return (p==0 && host_input_available() ? host_source_label() : ui_text(launcher_model_player_src_label(m, p)));
 }
 
+/* A connected wheel that cannot steer yet is not in the list; say what to do. */
+static void draw_wheel_advice() {
+    const char* advice = launcher_input_wheel_advice();
+    if (!advice) return;
+    ImGui::Separator();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + px(300));
+    ImGui::TextUnformatted(ui_text("Racing wheel found, but not ready:"));
+    ImGui::TextUnformatted(ui_text(advice));
+    ImGui::PopTextWrapPos();
+}
+
 void draw_source_selectables(LauncherModel* m, int p) {
     if (offers_replay_input(m, p)) {
         const bool selected = m->replay_input_path[0] != 0;
@@ -4882,6 +4894,10 @@ void draw_source_selectables(LauncherModel* m, int p) {
     if (ImGui::Selectable(ui_text("None"), m->s.player_src[p] == 0)) {
         choose(0, 0, nullptr, nullptr);
         if (psx) launcher_binds_refresh(m);
+    }
+    if (m->combined_input_supported && ImGui::Selectable(ui_text("Keyboard + Gamepad"),
+        m->s.player_src[p] == RECOMP_LAUNCHER_SRC_BOTH)) {
+        choose(RECOMP_LAUNCHER_SRC_BOTH, 0, nullptr, nullptr);
     }
     if (m->has_mouse_controls && p == 0) {
         const bool kbm = m->s.player_src[p] == 1 && m->s.mouse_enabled;
@@ -4931,6 +4947,7 @@ void draw_source_selectables(LauncherModel* m, int p) {
             ImGui::Selectable(ui_text("(no gamepad connected)"));
             ImGui::EndDisabled();
         }
+        draw_wheel_advice();
         return;
     }
 
@@ -5089,6 +5106,7 @@ void draw_source_selectables(LauncherModel* m, int p) {
         ImGui::Selectable(ui_text("(no gamepad connected)"));
         ImGui::EndDisabled();
     }
+    draw_wheel_advice();
 }
 
 /* Local lobby seat for the pad card label. Membership is read-only;
@@ -5257,6 +5275,17 @@ void draw_player_panel(LauncherModel* m, const LauncherTheme& th, int p, float w
     }
     ImGui::PopID();
     end_panel();
+}
+
+static void player_deadzone_slider(LauncherModel* m, int p, float width) {
+    int dz = m->s.deadzone[p];
+    // Preserve profiles with a larger custom range.
+    ImGui::SetNextItemWidth(width);
+    if (ImGui::SliderInt("##dz", &dz, 0, dz > 50 ? 100 : 50, "%d%%",
+                         ImGuiSliderFlags_AlwaysClamp))
+        launcher_model_set_deadzone(m, p, dz);
+    if (ImGui::IsItemDeactivatedAfterEdit())
+        launcher_binds_save_deadzone(m, p + 1);
 }
 
 // The controller card of a tabbed dashboard (ControllerSpec.player_tabs). It
@@ -5467,8 +5496,7 @@ static void draw_player_card(LauncherModel* m, const LauncherTheme& th, int p, f
                 ImGui::PopTextWrapPos();
             }
         } else ImGui::Dummy(ImVec2(0, px(6)));
-        // Configure and the connection state on one row. (Analog-stick deadzone
-        // lives on the Configure page's per-player Deadzone stepper.)
+        // Configure and the connection state on one row.
         if (!draw_replay_inputs(m, p)) {
             const float btnh = px(32);
             const float btnw = wide ? px(150.0f) : (cw - gap) * 0.5f;
@@ -5488,6 +5516,21 @@ static void draw_player_card(LauncherModel* m, const LauncherTheme& th, int p, f
             ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (btnh - ImGui::GetTextLineHeight()) * 0.5f);
             draw_dot(on, th.good, th.text_muted);
             ImGui::TextColored(on ? col(th.good) : col(th.text_muted), "%s", st);
+            if (launcher_model_dashboard_deadzone(m, p) && !host_input_available()) {
+                const char* label = ui_text("Deadzone");
+                const float label_w = ImGui::CalcTextSize(label).x;
+                const float offset = wide && type_w > label_w ? type_w : label_w;
+                const float x0 = ImGui::GetCursorPosX();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextColored(col(th.text_muted), "%s", label);
+                float width = cw;
+                if (cw >= offset + gap + px(120.0f)) {
+                    ImGui::SameLine();
+                    ImGui::SetCursorPosX(x0 + offset + gap);
+                    width = cw - offset - gap;
+                }
+                player_deadzone_slider(m, p, width < px(300.0f) ? width : px(300.0f));
+            }
         }
     }
     // Controller pak, under Configure, for a console whose pads take one.
@@ -8273,6 +8316,9 @@ static void kb_profile_note(int result, const char* done, const char* name) {
         std::snprintf(row.note, sizeof(row.note), "A profile of that name exists."); break;
     case RUI_KBP_NOT_FOUND:
         std::snprintf(row.note, sizeof(row.note), "That profile is no longer in the folder."); break;
+    case RUI_KBP_SHARED:
+        std::snprintf(row.note, sizeof(row.note),
+                      "Shared with your other games. It is not changed from here."); break;
     case RUI_KBP_NOT_A_PROFILE:
         std::snprintf(row.note, sizeof(row.note), "That file holds no keys; keys unchanged."); break;
     default:
@@ -8777,24 +8823,8 @@ void draw_controller_config_view(LauncherModel* m, const LauncherTheme& th) {
                 ImGui::EndPopup();
             }
         }
-        // Deadzone: a drag slider, not a stepper. The stepper moves in 5%
-        // steps, which is the wrong granularity for a stick whose resting
-        // noise a player is trying to just clear -- 8% and 12% are different
-        // controllers. Whole percent, because the runner consumes a raw stick
-        // radius derived from this and a fraction would not survive the trip.
         row_label("Deadzone", th);
-        {
-            int dz = m->s.deadzone[p];
-            // 0-50% is the whole useful range -- half a stick's travel is
-            // already absurd -- but a settings file carrying more than that
-            // gets the full scale rather than a handle pinned at the end
-            // showing a number the slider would silently rewrite.
-            const int hi = dz > 50 ? 100 : 50;
-            ImGui::SetNextItemWidth(px(240));
-            if (ImGui::SliderInt("##dz", &dz, 0, hi, "%d%%",
-                                 ImGuiSliderFlags_AlwaysClamp))
-                launcher_model_set_deadzone(m, p, dz);
-        }
+        player_deadzone_slider(m, p, px(240));
     } end_panel();
 
     draw_controller_device_options(m, p);
@@ -14291,7 +14321,7 @@ void draw_netplay_signin_page(LauncherModel* m, const LauncherTheme& th) {
 void draw_netplay(LauncherModel* m, const LauncherTheme& th) {
     const auto* np = np_cb(m);
     if (!np) return;
-    if (m->netplay_mode == 2 && !np_account_signed_in(m)) {
+    if (launcher_model_netplay_needs_signin(m)) {
         launcher_model_set_view(m, LNG_VIEW_NETPLAY_SIGNIN);
         return;
     }
@@ -19371,6 +19401,12 @@ extern "C" LngAction launcher_backend_run(LauncherPlatform* p,
         if (!provider_job_pending()) {
             g_pad_count = launcher_input_poll(
                 g_pads, LNG_MAX_PADS, m->has_gyro_controls ? 1 : 0);
+            // A wheel seen for the first time changes which defaults apply.
+            bool new_wheel = false;
+            for (int i = 0; i < g_pad_count; ++i)
+                if (g_pads[i].is_wheel && rui_pad_binds_note_wheel(g_pads[i].guid))
+                    new_wheel = true;
+            if (new_wheel) launcher_binds_refresh(m);
             const SystemProfile* physical_profile=(const SystemProfile*)m->profile;
             if(physical_profile && physical_profile->id &&
                (!strcmp(physical_profile->id,"wii") || !strcmp(physical_profile->id,"gamecube")))
