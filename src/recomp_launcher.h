@@ -1358,7 +1358,13 @@ typedef struct RecompLauncherCModProvider {
     int (*preset_store)(void* ctx, const char* id, const char* name,
                         const RecompLauncherCSettings* settings);
     int (*preset_delete)(void* ctx, const char* id);
+    /* Optional. After install_archive succeeded: one sentence for the player
+     * when the package is not all there (parts this game does not offer), or
+     * NULL/"" when it is. Borrowed until the next provider call. Appended for
+     * ABI stability. */
+    const char* (*install_notice)(void* ctx);
 } RecompLauncherCModProvider;
+#define RECOMP_LAUNCHER_HAS_MOD_INSTALL_NOTICE 1
 #define RECOMP_LAUNCHER_HAS_QUICK_MODS 1
 /* RecompLauncherCModFeature carries forces_vsync_off. */
 #define RECOMP_LAUNCHER_HAS_MOD_VSYNC_OFF 1
@@ -2293,7 +2299,11 @@ typedef struct RecompLauncherCSystemFile {
     char file_patterns[256]; /* comma-separated picker globs */
     int required;
     int verified;
+    /* Optional: what the Browse button calls this file, as rom_noun does for
+     * the ROM ("Patch" gives "Browse For Patch"). "" => "File". Appended. */
+    char noun[32];
 } RecompLauncherCSystemFile;
+#define RECOMP_LAUNCHER_HAS_SYSTEM_FILE_NOUN 1
 typedef struct RecompLauncherCSystemFiles {
     void* ctx;
     int (*count)(void* ctx);
@@ -3230,7 +3240,9 @@ typedef struct RecompLauncherCGameInfo {
      * file uses the same selection/preparation/verification flow. */
     const char* rom_directory_entry;
     /* NULL preserves the existing launcher. Required entries gate normal Play.
-     * Selection uses normal Settings; this never enables setup/build flows. */
+     * Selection uses normal Settings and, on a console whose profile opts in
+     * (SystemProfile.home_system_files), Home right below the ROM; this never
+     * enables setup/build flows. */
     const RecompLauncherCSystemFiles* system_files;
     /* PSX: the host implements pad_mode 4 (RECOMP_LAUNCHER_PAD_MODE_ANALOG_HOLD,
      * a DualShock held in analog mode). 0 hides that Type. Appended. */
@@ -3271,6 +3283,12 @@ typedef struct RecompLauncherCGameInfo {
     int camera_zoom_pixel_base;
     int combined_input_supported; /* keyboard and gamepad on the same seat */
     int volume_max_percent; /* zero = 100 */
+    /* Optional: the config.ini [KeyMap] actions this host can also run from a
+     * controller, by [KeyMap] name ("Fullscreen", "QuickSave", ...), ending
+     * with NULL. Each gets a Controller button on the Hotkeys page, unbound
+     * until the player sets one, saved in config.ini [PadMap] and read back
+     * with recomp_pad_hotkeys_load(). */
+    const char* const* pad_hotkey_actions;
     /* Optional work between PLAY and the launch, for a host without mods, such
      * as building the game from the player's ROM. Only prepare_with_progress,
      * commit and last_error are used, with the threads and cancellation
@@ -3415,6 +3433,38 @@ enum {
 };
 int recomp_launcher_parse_cli_args(int* argc, char** argv);
 int recomp_launcher_cli_should_skip(int mode, int saved_skip_launcher);
+/* Let SDL read controller layouts from gamecontrollerdb.txt beside the program
+ * (or beside the AppImage). The launcher calls this before it starts SDL; a
+ * host that can skip the launcher calls it before its own SDL_Init. Returns
+ * nonzero when a mapping file is in use. */
+#define RECOMP_LAUNCHER_HAS_CONTROLLER_DB 1
+int recomp_launcher_use_controller_db(void);
+/* Controller shortcuts of the Hotkeys page (GameInfo.pad_hotkey_actions).
+ * A shortcut is a set of buttons that are all held: bit N is SDL game-controller
+ * button N, plus the two triggers. config.ini stores SDL's button names, e.g.
+ *   [PadMap]
+ *   Fullscreen = back+start
+ * recomp_pad_hotkeys_load() fills masks[i] for actions[i] (0 = unbound) and
+ * returns how many are bound. recomp_pad_hotkeys_pressed() takes the buttons
+ * held now, once per frame, and returns bit i when shortcut i has just been
+ * completed; *previous is the host's zero-initialised state. Neither needs SDL. */
+#define RECOMP_LAUNCHER_HAS_PAD_HOTKEYS 1
+#define RECOMP_PAD_HOTKEY_LEFT_TRIGGER  (1u << 30)
+#define RECOMP_PAD_HOTKEY_RIGHT_TRIGGER (1u << 31)
+uint32_t recomp_pad_hotkey_parse(const char* text);
+void recomp_pad_hotkey_format(uint32_t mask, char* out, size_t capacity);
+int recomp_pad_hotkeys_load(const char* config_ini, const char* const* actions,
+                            uint32_t* masks, int count);
+uint32_t recomp_pad_hotkeys_pressed(const uint32_t* masks, int count,
+                                    uint32_t held, uint32_t* previous);
+/* A host that starts the game without the launcher window (its Skip Launcher
+ * setting, a ROM argument, another launcher) calls this once instead of
+ * recomp_launcher_run_window, with the same settings and game info. It sets up
+ * what the window otherwise leaves behind for play: camera zoom controls, their
+ * saved bindings and the remembered zoom. */
+#define RECOMP_LAUNCHER_HAS_SKIP_WINDOW 1
+void recomp_launcher_skip_window(const RecompLauncherCSettings* settings,
+                                 const RecompLauncherCGameInfo* game);
 /* Copied process-local metadata; set before opening the launcher, NULL clears.
  * Existing hosts remain unchanged until they supply their game build version. */
 void recomp_launcher_set_game_version(const char* version);

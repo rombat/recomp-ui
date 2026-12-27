@@ -24,10 +24,19 @@ bool launcher_model_save_import_request_confirm(LauncherModel* m,int source) {
 bool launcher_model_save_import_confirm(LauncherModel* m,int source) {
     (void)m;(void)source;unexpected_provider();return false;
 }
-void launcher_model_set_rom(LauncherModel* m,const char* path) { (void)m;(void)path; }
 void launcher_model_save_import_cancel(LauncherModel* m) { (void)m;unexpected_provider(); }
 bool launcher_model_set_system_file(LauncherModel* m,const char* id,const char* path) {
     (void)m;(void)id;(void)path;unexpected_provider();return false;
+}
+bool launcher_model_pick_home_file(LauncherModel* m, const char* id, const char* path) {
+    (void)m; (void)id; (void)path; unexpected_provider(); return false;
+}
+bool launcher_model_home_file_get(const LauncherModel* m, int index, LngFileRow* out) {
+    (void)m; (void)index; (void)out; unexpected_provider(); return false;
+}
+bool launcher_model_can_launch(const LauncherModel* m) { (void)m; unexpected_provider(); return false; }
+bool launcher_model_home_files_blocker(const LauncherModel* m, char* out, size_t cap) {
+    (void)m; (void)out; (void)cap; unexpected_provider(); return false;
 }
 bool launcher_model_custom_content_import(LauncherModel* m,const char* type,
     const char* path,const char* name) {
@@ -44,6 +53,7 @@ void launcher_model_import_mod_resource(LauncherModel* m, const char* pkg,
     (void)m; (void)pkg; (void)feature; (void)resource; (void)path; ++mutations;
 }
 
+void launcher_model_set_rom(LauncherModel* m, const char* path) { (void)m; (void)path; ++mutations; }
 void launcher_model_import_sram(LauncherModel* m, const char* src) { (void)m; (void)src; ++mutations; }
 void launcher_model_start_prepare_disc(LauncherModel* m, const char* path) { (void)m; (void)path; ++mutations; }
 bool launcher_model_set_peripheral(LauncherModel* m, int slot,
@@ -61,6 +71,7 @@ void launcher_model_set_view(LauncherModel* m, LngView view) { ++mutations; m->v
 void launcher_model_begin_capture(LauncherModel* m, int button) { ++mutations; m->capture_btn = button; }
 void launcher_model_begin_pad_capture(LauncherModel* m, int button) { ++mutations; m->capture_btn = button; m->capture_pad = true; }
 void launcher_model_begin_hk_capture(LauncherModel* m, LngHotkey hotkey) { (void)m; (void)hotkey; ++mutations; }
+void launcher_model_begin_hk_pad_capture(LauncherModel* m, LngHotkey hotkey) { (void)m; (void)hotkey; ++mutations; }
 void launcher_model_begin_assist_capture(LauncherModel* m, int action, bool gamepad) {
     (void)m; ++mutations; assist_action = action; assist_gamepad = gamepad;
 }

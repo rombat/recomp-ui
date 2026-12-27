@@ -104,6 +104,49 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME recomp-ui-input-report COMMAND recomp-ui-input-report-test
         "${CMAKE_CURRENT_BINARY_DIR}/input-report-test.jsonl")
+    # Home's file rows through the real drawer. The test includes the drawer and
+    # answers for the system's file dialogs, so neither is linked in.
+    add_executable(recomp-ui-snes-home-files tests/snes_home_files_draw_test.cpp)
+    target_link_libraries(recomp-ui-snes-home-files PRIVATE ${RUI_SDL_TARGET} ${RUI_GL_LIBS})
+    recomp_target_launcher_ui(recomp-ui-snes-home-files CONSOLE snes)
+    get_target_property(_home_sources recomp-ui-snes-home-files SOURCES)
+    list(FILTER _home_sources EXCLUDE REGEX "common/(backends/imgui/launcher_imgui.cpp|launcher_files.c)$")
+    set_property(TARGET recomp-ui-snes-home-files PROPERTY SOURCES "${_home_sources}")
+    if(WIN32 AND RUI_SDL_RUNTIME_TARGET)
+        add_custom_command(TARGET recomp-ui-snes-home-files POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:${RUI_SDL_RUNTIME_TARGET}>
+                $<TARGET_FILE_DIR:recomp-ui-snes-home-files>)
+    endif()
+    add_test(NAME recomp-ui-snes-home-files COMMAND recomp-ui-snes-home-files)
+    add_executable(recomp-ui-unmapped-pad-test tests/launcher_unmapped_pad_test.c
+        src/common/launcher_input.c src/common/sha256.c)
+    target_include_directories(recomp-ui-unmapped-pad-test PRIVATE src src/common)
+    target_compile_definitions(recomp-ui-unmapped-pad-test PRIVATE ${RUI_SDL_DEFS})
+    target_link_libraries(recomp-ui-unmapped-pad-test PRIVATE ${RUI_SDL_TARGET})
+    if(MSVC)
+        target_compile_options(recomp-ui-unmapped-pad-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(recomp-ui-unmapped-pad-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME recomp-ui-unmapped-pad COMMAND recomp-ui-unmapped-pad-test)
+    # Its own folder: the test writes gamecontrollerdb.txt beside itself.
+    add_executable(recomp-ui-controller-db-test tests/launcher_controller_db_test.c src/common/launcher_controller_db.c)
+    set_target_properties(recomp-ui-controller-db-test PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/controller-db-test")
+    target_include_directories(recomp-ui-controller-db-test PRIVATE src src/common)
+    target_compile_definitions(recomp-ui-controller-db-test PRIVATE ${RUI_SDL_DEFS})
+    target_link_libraries(recomp-ui-controller-db-test PRIVATE ${RUI_SDL_TARGET})
+    if(MSVC)
+        target_compile_options(recomp-ui-controller-db-test PRIVATE /UNDEBUG)
+    else()
+        target_compile_options(recomp-ui-controller-db-test PRIVATE -UNDEBUG)
+    endif()
+    add_test(NAME recomp-ui-controller-db COMMAND recomp-ui-controller-db-test)
+    if(WIN32)
+        set_tests_properties(recomp-ui-controller-db PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:${RUI_SDL_TARGET}>")
+    endif()
     if(EXISTS "${RECOMP_UI_PSXRECOMP_ROOT}/recompiler/src/player_settings.h")
         add_executable(recomp-ui-psx-settings-draw tests/psx_settings_draw_test.cpp)
         target_link_libraries(recomp-ui-psx-settings-draw PRIVATE ${RUI_SDL_TARGET} ${RUI_GL_LIBS})
@@ -130,6 +173,14 @@ if(BUILD_TESTING)
         add_compile_options(/UNDEBUG)
     else()
         add_compile_options(-UNDEBUG)
+    endif()
+    add_executable(recomp-ui-skip-window-test tests/launcher_skip_window_test.c)
+    target_link_libraries(recomp-ui-skip-window-test PRIVATE ${RUI_SDL_TARGET} ${RUI_GL_LIBS})
+    recomp_target_launcher_ui(recomp-ui-skip-window-test CONSOLE snes)
+    add_test(NAME recomp-ui-skip-window COMMAND recomp-ui-skip-window-test)
+    if(WIN32)
+        set_tests_properties(recomp-ui-skip-window PROPERTIES ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:${RUI_SDL_TARGET}>")
     endif()
     if(SNESRECOMP_SDL_BACKEND STREQUAL "SDL2")
         add_executable(recomp-ui-launcher-android-metrics-test
@@ -1080,6 +1131,17 @@ if(BUILD_TESTING)
     add_test(NAME recomp-ui-wii-profile
         COMMAND $<TARGET_FILE:recomp-ui-wii-profile-test>)
 
+    # Same include-the-TU shape as the other model tests.
+    add_executable(recomp-ui-snes-profile-test tests/snes_profile_test.c
+        src/common/crc32.c
+        src/common/sha1.c
+        src/common/sha256.c
+        src/common/ips_patch.c
+        src/consoles/psx/memcard_format.c)
+    target_include_directories(recomp-ui-snes-profile-test PRIVATE src src/common src/consoles/psx)
+    target_link_libraries(recomp-ui-snes-profile-test PRIVATE ${RUI_SDL_TARGET})
+    add_test(NAME recomp-ui-snes-profile COMMAND $<TARGET_FILE:recomp-ui-snes-profile-test>)
+
     add_executable(recomp-ui-gb-profile-test tests/gb_profile_test.c)
     target_include_directories(recomp-ui-gb-profile-test PRIVATE src src/common)
     add_test(NAME recomp-ui-gb-profile COMMAND $<TARGET_FILE:recomp-ui-gb-profile-test>)
@@ -1120,6 +1182,20 @@ if(BUILD_TESTING)
     add_test(NAME recomp-ui-pad-binds-wheel
              COMMAND $<TARGET_FILE:recomp-ui-pad-binds-wheel-test>
                      "${CMAKE_CURRENT_BINARY_DIR}/pad-binds-wheel-input.ini")
+
+    add_executable(recomp-ui-pad-hotkeys-test
+        tests/launcher_pad_hotkeys_test.c
+        src/common/launcher_model.c
+        src/common/crc32.c
+        src/common/sha1.c
+        src/common/sha256.c
+        src/common/ips_patch.c
+        src/consoles/psx/memcard_format.c)
+    target_include_directories(recomp-ui-pad-hotkeys-test PRIVATE
+        src src/common src/consoles/psx)
+    add_test(NAME recomp-ui-pad-hotkeys
+             COMMAND $<TARGET_FILE:recomp-ui-pad-hotkeys-test>
+                     "${CMAKE_CURRENT_BINARY_DIR}/pad-hotkeys-test.ini")
 
     add_executable(recomp-ui-assist-pad-capture-test
         tests/launcher_assist_pad_capture_test.c
